@@ -11,8 +11,6 @@ public:
 
     void begin();
 
-    static bool isDeadZone(float angleDeg);
-    
     // rawAngleDeg      - текущий Val (0..360), для проверки TURN_ZONE
     // continuousAngleDeg - текущий continuous angle, для ValDelta
     // leftBrake/rightBrake - true, если тормоз нажат (digitalRead == LOW)
@@ -38,6 +36,4 @@ private:
     bool _rightBrake;
     bool _inTurnZone;
     MotionMode _mode;
-
-    uint8_t _turnHold = 0;
 };
