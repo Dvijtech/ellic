@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // Версия прошивки (печатается при старте в Serial строкой "# ...").
-#define FW_VERSION "v3.4"
+#define FW_VERSION "v3.6 - compensation wheel pumping"
 
 // =======================================================================
 // Аппаратные подключения (раздел 4 спецификации)
@@ -39,7 +39,7 @@ static const uint32_t CAN_BITRATE = 250000; // бит/с
 // Константы (раздел 5 спецификации)
 // =======================================================================
 
-static const uint32_t CONTROL_PERIOD_MS      = 300;    // период MotionController.update()
+static const uint32_t CONTROL_PERIOD_MS      = 100;    // период MotionController.update()
 static const float    MOTOR_GEAR_RATIO       = 6.33f;  // передаточное число редуктора
 static const float    TURN_ZONE_DEG          = 40.0f;  // ширина зоны поворота
 static const float    TURN_STEP              = 0.7f;   // шаг противоположного колеса при повороте (оборотов мотора)
@@ -48,6 +48,17 @@ static const float    ENCODER_SIGN           = -1.0f;  // инверсия на�
 
 static const float    LEFT_WHEEL_SIGN        = 1.0f;
 static const float    RIGHT_WHEEL_SIGN       = -1.0f;
+
+
+// Поправка на кривую шагов (v3.6, Curve.h). 0.0 = выключена, поведение как v3.4.
+// Включать ступенями: 0.3, 0.6, 1.0.
+static const float COMP_GAIN       = 1.0f;
+// Предел поправки за один цикл управления (обороты мотора): защита от сбоя raw.
+static const float COMP_MAX_TURNS  = 0.8f;
+// 1 - одна усреднённая кривая для обоих колёс (первая версия), 0 - у каждого колеса своя.
+#define COMP_SYMMETRIC 1
+
+
 
 // Период опроса AS5600. Раньше читали на каждом проходе loop() (тысячи раз
 // в секунду). Вал на 10 мс проходит единицы градусов, до порога 180° далеко.
@@ -164,6 +175,8 @@ struct OdriveSnapshot {
 
     float Iq;           // Get Iq (0x14), Iq_Measured
     float velEstimate;  // Get Encoder Estimates (0x09), Vel_Estimate
+    float posEstimate;  // Pos_Estimate из 0x09, обороты мотора
+    float targetPos;    // последняя отправленная цель (Pos_Estimate + delta), обороты мотора
     float busVoltage;   // Get Bus Voltage Current (0x17)
     float busCurrent;   // Get Bus Voltage Current (0x17)
 

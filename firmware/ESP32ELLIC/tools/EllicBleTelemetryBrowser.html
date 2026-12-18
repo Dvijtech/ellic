@@ -135,6 +135,12 @@ function defWheel(s, group) {
 }
 defWheel('L', G_L);
 defWheel('R', G_R);
+// --- P (прошивка v3.5): позиция колёс и цель, обороты мотора
+for (const [s, g] of [['L', G_L], ['R', G_R]]) {
+  def(s + '_pos',  s + ' pos (Pos_Estimate), об. мотора', g, 'num');
+  def(s + '_tgt',  s + ' цель (последняя команда), об.',  g, 'num');
+  def(s + '_lead', s + ' цель − pos, об.',                g, 'num');
+}
 
 // --- D: система и состояние TWAI
 def('uptime',  'uptime ESP, с',                 G_SYS, 'num', { int: true });
@@ -281,6 +287,13 @@ function parseRecord(line) {
       const s = i < C_TYPES.length ? 'L' : 'R';
       vals['c' + s + '_' + C_TYPES[i % C_TYPES.length]] = x;
     }
+  } else if (type === 'P') {
+    // P,ts,posL,posR,tgtL,tgtR (обороты мотора; прошивка v3.5)
+    if (f.length !== 6) return null;
+    const n = f.slice(2).map(num);
+    if (n.some(x => !Number.isFinite(x))) return null;
+    vals.L_pos = n[0]; vals.R_pos = n[1]; vals.L_tgt = n[2]; vals.R_tgt = n[3];
+    vals.L_lead = n[2] - n[0]; vals.R_lead = n[3] - n[1];
   } else {
     return null;
   }
@@ -719,6 +732,7 @@ const SECTIONS = [
   ['Коды ошибок ODrive',        ['R_axisErr', 'L_axisErr', 'R_motorErr', 'L_motorErr', 'R_encErr', 'L_encErr', 'R_ctrlErr', 'L_ctrlErr']],
   [G_SYS,                       ['uptime', 'reset', 'boots', 'prevUp', 'loopGap', 'sendUs', 'asMax', 'brkMax', 'ageR', 'ageL', 'twai', 'tec', 'rec']],
 ];
+SECTIONS.splice(3, 0, ['Позиция колёс и цель (v3.5)', ['R_pos', 'L_pos', 'R_tgt', 'L_tgt', 'R_lead', 'L_lead']]);
 const _covered = new Set();
 function chartHeight(c) { return Math.max(50, 24 + c.ids.length * LANE_STEP); }
 function addVarItem(v) {

@@ -63,6 +63,7 @@ private:
         uint32_t lastPosEstimateMs;
         float posEstimate;
         float velEstimate;
+        float targetPos;      // последняя отправленная цель, обороты
 
         int      axisState;
         uint32_t axisError;

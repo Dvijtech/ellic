@@ -68,6 +68,7 @@ void ODriveCAN::initChannel(WheelChannel &ch, uint8_t nodeId, const char* label)
     ch.lastPosEstimateMs = 0;
     ch.posEstimate = 0.0f;
     ch.velEstimate = 0.0f;
+    ch.targetPos = 0.0f;
     ch.axisState = 0;
     ch.axisError = 0;
     ch.motorError = 0;
@@ -347,6 +348,7 @@ bool ODriveCAN::moveWheelInternal(WheelChannel &ch, float delta) {
 
     if (_driverInstalled && twai_transmit(&msg, 0) == ESP_OK) {
         ch.txCount++;
+        ch.targetPos = newPosition;
         return true;
     }
 
@@ -373,6 +375,8 @@ OdriveSnapshot ODriveCAN::snapshotFrom(const WheelChannel &ch) const {
     s.trajectoryDone = ch.trajectoryDone;
     s.Iq = ch.Iq;
     s.velEstimate = ch.velEstimate;
+    s.posEstimate = ch.posEstimate;
+    s.targetPos = ch.targetPos;
     s.busVoltage = ch.busVoltage;
     s.busCurrent = ch.busCurrent;
     s.txCount = ch.txCount;

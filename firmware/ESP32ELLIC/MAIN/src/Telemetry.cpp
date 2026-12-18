@@ -269,6 +269,10 @@ void Telemetry::sendPacket(uint32_t ts) {
     pos = appendFrameCounts(pkt, sizeof(pkt), pos, ts,
                             l.cmdCount, _prevCmdLeft, r.cmdCount, _prevCmdRight);
 
+    // P,ts,posL,posR,tgtL,tgtR - Pos_Estimate и последняя отправленная цель, обороты мотора (v3.5)
+    pos = appendf(pkt, sizeof(pkt), pos, "P,%lu,%.4f,%.4f,%.4f,%.4f\n", (unsigned long)ts,
+                  l.posEstimate, r.posEstimate, l.targetPos, r.targetPos);
+
     emit(pkt);
 
     // Запоминаем значения для расчёта событий за следующий период.
