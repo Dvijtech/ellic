@@ -41,7 +41,15 @@ public:
     // Сбрасывает статистику за период (posAgeMaxMs). Вызывает Telemetry после
     // выдачи пакета.
     void resetPeriodStats();
+/*
+    float getRightRawPosition() const {
+        return _right.posEstimate;
+    }
 
+    float getLeftRawPosition() const {
+        return _left.posEstimate;
+    }    
+*/
 private:
     struct WheelChannel {
         uint8_t nodeId;

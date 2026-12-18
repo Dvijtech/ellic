@@ -41,7 +41,7 @@ static const uint32_t CAN_BITRATE = 250000; // бит/с
 
 static const uint32_t CONTROL_PERIOD_MS      = 300;    // период MotionController.update()
 static const float    MOTOR_GEAR_RATIO       = 6.33f;  // передаточное число редуктора
-static const float    TURN_ZONE_DEG          = 10.0f;  // ширина зоны поворота
+static const float    TURN_ZONE_DEG          = 40.0f;  // ширина зоны поворота
 static const float    TURN_STEP              = 0.7f;   // шаг противоположного колеса при повороте (оборотов мотора)
 
 static const float    ENCODER_SIGN           = -1.0f;  // инверсия направления энкодера (только для NORMAL)

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELLIC: углы</title>
+<style>
+:root{--bg:#f3f5f2;--fg:#182018;--mut:#69736a;--line:#cfd6ce}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#151a17;--fg:#e6ebe4;--mut:#929c93;--line:#323b35}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
+button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+#info{white-space:pre-line;color:var(--mut);margin:10px 0;word-break:break-all}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--line);padding:2px 18px;text-align:right}
+th{position:sticky;top:0;background:var(--bg)}
+</style>
+</head>
+<body>
+<button id="ble">Подключиться (Bluetooth)</button>
+<button id="con">Подключиться (Serial)</button>
+<button id="clr">Начать заново</button>
+<button id="csv">Сохранить CSV</button>
+<div id="info"></div>
+<table id="tbl"></table>
+<script>
+const $=id=>document.getElementById(id);
+let diag='', rows=[], bytes=0, tail=[], note='', port=null, reader=null, dirty=true, base=null;
+
+function feed(s){
+  s=s.trim(); if(!s) return; dirty=true;
+  tail.push(s); if(tail.length>3) tail.shift();
+  if(s[0]==='#'){note=s.slice(1);return}
+  const f=s.split(','); if(f[0]!=='K'||f.length!==8) return;
+  const n=f.slice(1).map(Number); if(n.some(x=>!isFinite(x))) return;
+  diag='состояние L/R: '+n[5]+'/'+n[6]+' (1 = IDLE, 8 = держит) · позиции мотора L/R, обороты: '+n[3].toFixed(3)+' / '+n[4].toFixed(3);
+  if(!base) base={c:n[2],l:n[3],r:n[4]};
+  rows.push([n[2]-base.c,(n[4]-base.r)*360,(n[3]-base.l)*360,n[1]]);   // коленвал, правый, левый, raw AS5600 (абсолютный, 0..360)
+}
+function draw(){
+  $('info').textContent='строк '+rows.length+' · байт '+bytes+(note?' · '+note:'')+(diag?'\n'+diag:'')+(rows.length?'':' · '+tail.join(' | '));
+  $('tbl').innerHTML='<tr><th>коленвал, °</th><th>правое колесо, °</th><th>левое колесо, °</th><th>raw вала, °</th></tr>'+
+    rows.slice(-300).reverse().map(q=>'<tr>'+q.map(v=>'<td>'+v.toFixed(1)+'</td>').join('')+'</tr>').join('');
+}
+setInterval(()=>{if(dirty){dirty=false;draw()}},300);
+$('clr').onclick=()=>{rows=[];base=null;dirty=true};
+const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e', TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+$('ble').onclick=async()=>{
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}],optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',()=>{note='Bluetooth отключён';dirty=true});
+    const srv=await dev.gatt.connect(), ch=await (await srv.getPrimaryService(SVC)).getCharacteristic(TX);
+    await ch.startNotifications();
+    const dec=new TextDecoder(); let buf='';
+    ch.addEventListener('characteristicvaluechanged',e=>{
+      bytes+=e.target.value.byteLength; buf+=dec.decode(e.target.value,{stream:true});
+      const p=buf.split('\n'); buf=p.pop(); p.forEach(feed); dirty=true;
+    });
+    note='Bluetooth подключён';dirty=true;
+  }catch(e){note='Bluetooth: '+e.message;dirty=true}
+};
+$('con').onclick=async()=>{
+  if(port){await reader.cancel();return}
+  if(!navigator.serial){note='Нужен Chrome или Edge';dirty=true;return}
+  try{
+    port=await navigator.serial.requestPort(); await port.open({baudRate:921600});
+    await port.setSignals({dataTerminalReady:false,requestToSend:false});
+    $('con').textContent='Отключить';
+    reader=port.readable.getReader(); const dec=new TextDecoder(); let buf='';
+    for(;;){
+      const {value,done}=await reader.read(); if(done) break;
+      bytes+=value.length; dirty=true; buf+=dec.decode(value,{stream:true});
+      const p=buf.split('\n'); buf=p.pop(); p.forEach(feed);
+    }
+    reader.releaseLock(); await port.close();
+  }catch(e){note='Порт: '+e.message}
+  port=null; $('con').textContent='Подключиться'; dirty=true;
+};
+$('csv').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['crank_deg,right_deg,left_deg,raw_deg\n'+rows.map(q=>q.map(v=>v.toFixed(2)).join(',')).join('\n')],{type:'text/csv'}));
+  a.download='ellic_angles.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+</script>
+</body>
+</html>
